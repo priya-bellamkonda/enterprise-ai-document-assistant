@@ -41,6 +41,9 @@ def register_user(username, password):
     users = load_users()
 
     username = username.strip()   # keep original capitalization
+    if not re.fullmatch(r"[A-Za-z0-9_]{3,30}", username):
+        return False, "Username must be 3-30 letters, numbers or underscores."
+
     password = password.strip()
 
     if not username or not password:

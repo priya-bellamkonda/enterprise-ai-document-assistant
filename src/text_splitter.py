@@ -1,7 +1,7 @@
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
-def split_documents(documents, chunk_size=1000, chunk_overlap=200):
+def split_documents(documents, chunk_size=500, chunk_overlap=100):
     """
     Splits loaded documents into smaller chunks.
     chunk_size: how many characters per chunk

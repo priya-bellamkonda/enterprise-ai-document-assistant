@@ -1,19 +1,19 @@
 import os
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 
 load_dotenv()
 
 
 def get_llm():
     """
-    Returns a GPT chat model that will generate answers
-    based on the context we give it.
+    Returns a free open-weight chat model (served by Groq) that
+    generates answers based on the context we give it.
     """
-    llm = ChatOpenAI(
-        model="gpt-4o-mini",  # cheap and good quality
-        openai_api_key=os.getenv("OPENAI_API_KEY"),
-        temperature=0  # 0 = focused, factual answers (not creative/random)
+    llm = ChatGroq(
+        model="openai/gpt-oss-120b",
+        api_key=os.getenv("GROQ_API_KEY"),
+        temperature=0,  # 0 = focused, factual answers
     )
     return llm
 

@@ -2,6 +2,8 @@
 
 An AI-powered document assistant that lets users upload PDF and Word files, search them semantically, and ask questions in natural language. The system uses a Retrieval-Augmented Generation (RAG) workflow to ground answers in the user's own documents rather than relying on general knowledge alone.
 
+**Live demo:** _add your Streamlit link here after deploying_
+
 This project demonstrates practical experience with:
 - Large Language Models (LLMs)
 - Vector databases and embeddings
@@ -39,7 +41,8 @@ This makes the application useful for scenarios such as:
 - Support for PDF and DOCX uploads
 - Automatic document loading and text extraction
 - Intelligent chunking for better retrieval quality
-- Semantic search using embeddings and vector similarity (MMR for diverse results)
+- Semantic search using local embeddings and vector similarity
+- Multi-query retrieval: the LLM rewrites each question in a few different ways, and the results are merged, so questions worded differently from the document still find the right passage
 - AI-generated answers grounded in retrieved document context
 - Conversation memory for natural follow-up questions
 - Metadata filtering to search within a specific document
@@ -54,7 +57,7 @@ This makes the application useful for scenarios such as:
 - LangChain for orchestration
 - Chroma for vector storage
 - Hugging Face (BAAI/bge-small-en-v1.5) for free, local embeddings
-- OpenAI GPT models for answer generation
+- Groq-hosted open-weight LLM (`openai/gpt-oss-120b`) for answer generation (free tier)
 - PyPDF and python-docx for document parsing
 - bcrypt for password hashing
 
@@ -64,7 +67,7 @@ This makes the application useful for scenarios such as:
 2. The user uploads one or more PDF or Word documents.
 3. The documents are loaded and split into smaller text chunks.
 4. Each chunk is converted into embeddings and stored in a vector database scoped to that user.
-5. When the user asks a question, the system retrieves the most relevant chunks using MMR-based semantic search.
+5. When the user asks a question, the system rewrites it into a few differently worded search queries, retrieves the most relevant chunks for each, and merges the results.
 6. The LLM uses those retrieved chunks — plus recent conversation history — to generate a grounded, source-cited answer.
 
 This is a classic RAG (Retrieval-Augmented Generation) architecture, which is highly relevant in modern AI application development.
@@ -75,6 +78,7 @@ This is a classic RAG (Retrieval-Augmented Generation) architecture, which is hi
 enterprise-ai-document-assistant/
 ├── app.py                  — Streamlit web application
 ├── requirements.txt
+├── .streamlit/             — Streamlit configuration
 ├── src/                     — Core AI and document processing modules
 │   ├── chatbot.py           — question answering and document analysis
 │   ├── document_loader.py   — document parsing
@@ -93,8 +97,8 @@ enterprise-ai-document-assistant/
 
 ### Prerequisites
 
-- Python 3.9 or later
-- An OpenAI API key (used for answer generation only; embeddings run locally for free)
+- Python 3.10 or later
+- A free Groq API key from console.groq.com (used for answer generation only; embeddings run locally for free)
 
 ### Setup
 
@@ -115,9 +119,9 @@ enterprise-ai-document-assistant/
    pip install -r requirements.txt
    ```
 
-4. Create a `.env` file in the project root and add your API key:
+4. Create a `.env` file in the project root and add your API key (never commit this file):
    ```env
-   OPENAI_API_KEY=your_openai_api_key_here
+   GROQ_API_KEY=your_groq_api_key_here
    ```
 
 ## Run the Application
@@ -152,9 +156,9 @@ To validate design decisions in the RAG pipeline, the system was benchmarked on 
 | 1000 chars | 15 chunks        | 0.001s     |
 | 1500 chars | 10 chunks        | 0.001s     |
 
-**Finding:** Smaller chunk sizes produce more granular, precise search results but risk splitting related context across multiple chunks. Larger chunks preserve more context per chunk but reduce retrieval precision. **1000 characters was chosen as the default** — it balances context preservation with retrieval accuracy, and matches common industry practice for RAG systems.
+**Finding:** Smaller chunk sizes produce more granular, precise search results but risk splitting related context across multiple chunks. Larger chunks preserve more context per chunk but reduce retrieval precision. The app now uses **500 characters with 100 overlap**. In testing on a long technical report, 1000-character chunks mixed unrelated topics (for example model settings and clustering) in one chunk, which hurt retrieval of specific details. Smaller chunks fixed this.
 
-### Embedding Model Comparison
+### Embedding Model Comparison (initial benchmark)
 
 | Model                     | Embedding Time | Avg Query Time |
 |--------------------------|---------------|-----------------|
@@ -162,6 +166,17 @@ To validate design decisions in the RAG pipeline, the system was benchmarked on 
 | text-embedding-3-large    | 0.574s        | 0.183s          |
 
 **Finding:** After initial testing with OpenAI embeddings, the project was migrated to a free, local Hugging Face embedding model (`BAAI/bge-small-en-v1.5`) to remove API cost and rate-limit dependency for the embedding step entirely, while keeping retrieval quality strong for document Q&A use cases.
+
+### Retrieval Tuning
+
+While testing the app on a long dissertation report, a question about "settings" missed a paragraph that used the words "batch size" and "learning rate". Diagnosing it step by step:
+
+1. Found that the chat logic used its own hard-coded search that overrode the retriever settings, and fixed it.
+2. Reduced chunk size from 1000 to 500 characters.
+3. Added the BGE query prefix for better query-to-passage matching.
+4. Added multi-query retrieval, where the LLM generates differently worded versions of the question and the results are merged and de-duplicated.
+
+Specific wording (for example "batch size and learning rate") still gives the most reliable results.
 
 ## Why This Project Matters
 
@@ -190,7 +205,9 @@ It is a practical example of how modern AI systems can be built for real busines
 ### Disadvantages
 - Performance depends heavily on the quality of document chunking and retrieval
 - Answers can still be affected by incomplete or noisy document content
-- Answer generation still requires an OpenAI API key and internet access
+- Answer generation needs a Groq API key and internet access, and is subject to Groq's free-tier rate limits
+- Each question makes two LLM calls (query rewriting and answering), so answers are a little slower
+- On the free hosted demo, uploaded files and accounts are stored temporarily and may be reset when the app restarts
 - Large document sets may increase processing time and storage usage
 - Cannot read scanned documents or images embedded in files (no OCR support) — only extracts real, selectable text
 - Designed for local, single-machine use; would need additional work (admin controls, larger-scale storage) to support many simultaneous users
@@ -198,7 +215,8 @@ It is a practical example of how modern AI systems can be built for real busines
 ## Future Enhancements
 
 Possible improvements for the next version include:
-- Fully free answer generation using a local or open-source LLM
+- Fully local answer generation (no external API)
+- Re-ranking retrieved chunks with a cross-encoder for higher precision
 - OCR support for scanned PDFs
 - Better document ranking and relevance tuning
 - Export of chat history and summaries as PDF/Markdown

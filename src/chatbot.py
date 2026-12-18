@@ -1,4 +1,5 @@
-from src.retriever import get_retriever
+from src.retriever import get_relevant_chunks
+from src.vector_store import load_vector_store
 from src.llm import get_llm
 
 
@@ -19,35 +20,44 @@ def build_chat_history_text(chat_history):
     return history_text
 
 
-def ask_question(question, username, chat_history=None, k=3, filename_filter=None):
+def expand_queries(question, llm):
+    """Asks the model for a few differently worded search queries."""
+    prompt = f"""Write 3 different short search queries that could find the answer to this question in a technical document. Use different wording and synonyms (for example: settings, parameters, hyperparameters, configuration, values). Output only the queries, one per line, with no numbering.
+
+Question: {question}"""
+    try:
+        text = llm.invoke(prompt).content
+        queries = [q.strip("-*• ").strip() for q in text.split("\n") if q.strip()]
+    except Exception:
+        queries = []
+    return [question] + queries[:3]
+
+
+def ask_question(question, username, chat_history=None, k=8, filename_filter=None):
     """
-    Given a question, the user's username, and optional chat history/filename filter:
-    1. Finds the most relevant chunks from THIS USER's documents only
-    2. Sends them + the question + chat history to the AI
-    3. Returns a clear, grounded answer with source info
+    1. Searches this user's documents with the question plus a few rewordings
+    2. Sends the best chunks + the question + chat history to the AI
+    3. Returns a grounded answer with source info
     """
     if chat_history is None:
         chat_history = []
 
-    search_kwargs = {"k": k, "fetch_k": k * 4, "lambda_mult": 0.5}
-    if filename_filter:
-        search_kwargs["filter"] = {"source": filename_filter}
+    llm = get_llm()
 
-    from src.vector_store import load_vector_store
-    vector_store = load_vector_store(username)
-    retriever = vector_store.as_retriever(
-        search_type="mmr",
-        search_kwargs=search_kwargs
-    )
+    chunks = []
+    seen = set()
+    for query in expand_queries(question, llm):
+        for chunk in get_relevant_chunks(query, username, k=k, filename_filter=filename_filter):
+            if chunk.page_content not in seen:
+                seen.add(chunk.page_content)
+                chunks.append(chunk)
+    chunks = chunks[:20]
 
-    chunks = retriever.invoke(question)
     context = build_context(chunks)
     history_text = build_chat_history_text(chat_history)
 
-    llm = get_llm()
-
-    prompt = f"""You are an enterprise document assistant. Answer the question 
-using ONLY the context provided below. If the answer is not in the context, 
+    prompt = f"""You are an enterprise document assistant. Answer the question
+using ONLY the context provided below. If the answer is not in the context,
 say "I don't have enough information in the documents to answer that."
 
 Use the previous conversation to understand follow-up questions.
@@ -79,6 +89,8 @@ Answer:"""
         "answer": response.content,
         "sources": sources_info
     }
+
+
 def summarize_document(username, filename=None):
     """Generates a summary of one document (or all documents if filename is None)."""
     return _run_document_task(
@@ -120,8 +132,6 @@ def _run_document_task(username, filename, instruction):
     Shared helper: pulls a broad sample of chunks from the document(s)
     and asks the AI to perform the given instruction on them.
     """
-    from src.vector_store import load_vector_store
-
     vector_store = load_vector_store(username)
 
     search_kwargs = {"k": 15}  # pull more chunks than usual, since we want broad coverage
@@ -150,6 +160,4 @@ Document content:
 
 
 if __name__ == "__main__":
-    history = []
-
-    
+    print("This file is used by app.py. Run: streamlit run app.py")
