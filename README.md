@@ -268,7 +268,6 @@ Possible improvements for the next version include:
 - Admin dashboard for managing users and documents
 - Support for larger-scale, multi-server data storage
 
-## License
 
 ## License
 
