@@ -2,7 +2,6 @@
 
 An AI-powered document assistant that lets users upload PDF and Word files, search them semantically, and ask questions in natural language. The system uses a Retrieval-Augmented Generation (RAG) workflow to ground answers in the user's own documents rather than relying on general knowledge alone.
 
-**Live demo:**https://enterprise-ai-document-assistant-9vswsup5py4uvnd8jarmaa.streamlit.app/
 
 This project demonstrates practical experience with:
 - Large Language Models (LLMs)
@@ -13,7 +12,7 @@ This project demonstrates practical experience with:
 
 ## Live Demo
 
-Coming Soon (Hugging Face Spaces)
+https://enterprise-ai-document-assistant-9vswsup5py4uvnd8jarmaa.streamlit.app/
 
 ## Screenshots
 
